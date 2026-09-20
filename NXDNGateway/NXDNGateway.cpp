@@ -403,7 +403,7 @@ int CNXDNGateway::run()
 					if (m_currentTG.isUsed()) {
 						std::string callsign = lookup->find(srcId);
 
-						writeJSONUnlinked("user");
+						writeJSONUnlinked("user", m_currentTG.m_id, callsign);
 						LogMessage("Unlinking from reflector %u by %s", m_currentTG.m_id, callsign.c_str());
 
 						if (!m_currentIsStatic) {
@@ -441,7 +441,7 @@ int CNXDNGateway::run()
 					if (m_currentTG.isUsed()) {
 						std::string callsign = lookup->find(srcId);
 						LogMessage("Switched to reflector %u due to RF activity from %s", m_currentTG.m_id, callsign.c_str());
-						writeJSONLinking("user", m_currentTG.m_id);
+						writeJSONLinking("user", m_currentTG.m_id, callsign);
 
 						if (!m_currentIsStatic) {
 							m_remoteNetwork->writePoll(m_currentTG);
@@ -524,7 +524,7 @@ int CNXDNGateway::run()
 		if (m_hangTimer.isRunning() && m_hangTimer.hasExpired()) {
 			if (m_currentTG.isUsed()) {
 				LogMessage("Unlinking from %u due to inactivity", m_currentTG.m_id);
-				writeJSONUnlinked("timer");
+				writeJSONUnlinked("timer", m_currentTG.m_id);
 
 				if (!m_currentIsStatic) {
 					m_remoteNetwork->writeUnlink(m_currentTG);
@@ -640,7 +640,7 @@ void CNXDNGateway::writeCommand(const std::string& command)
 		if (tg != m_currentTG.m_id) {
 			if (m_currentTG.isUsed()) {
 				LogMessage("Unlinked from reflector %u by remote command", m_currentTG.m_id);
-				writeJSONUnlinked("remote");
+				writeJSONUnlinked("remote", m_currentTG.m_id);
 
 				if (!m_currentIsStatic) {
 					m_remoteNetwork->writeUnlink(m_currentTG);
@@ -742,7 +742,7 @@ void CNXDNGateway::writeJSONStatus(const std::string& status)
 	WriteJSON("status", json, false);
 }
 
-void CNXDNGateway::writeJSONLinking(const std::string& reason, unsigned short tg)
+void CNXDNGateway::writeJSONLinking(const std::string& reason, unsigned short tg, const std::string& callsign)
 {
 	nlohmann::json json;
 
@@ -750,19 +750,25 @@ void CNXDNGateway::writeJSONLinking(const std::string& reason, unsigned short tg
 	json["action"]    = "linking";
 	json["reason"]    = reason;
 	json["talkgroup"] = int(tg);
+	if (!callsign.empty())
+		json["callsign"] = callsign;
 
-	WriteJSON("link", json, true);
+	WriteJSON("link", json, true, std::to_string(tg));
 }
 
-void CNXDNGateway::writeJSONUnlinked(const std::string& reason)
+void CNXDNGateway::writeJSONUnlinked(const std::string& reason, unsigned short tg, const std::string& callsign)
 {
 	nlohmann::json json;
 
 	json["timestamp"] = CUtils::createTimestamp();
 	json["action"]    = "unlinked";
 	json["reason"]    = reason;
+	if (!callsign.empty())
+		json["callsign"] = callsign;
 
-	WriteJSON("link", json, true);
+	json["talkgroup"] = int(tg);
+
+	WriteJSON("link", json, true, std::to_string(tg));
 }
 
 void CNXDNGateway::writeJSONRelinking(unsigned short tg)
@@ -773,7 +779,7 @@ void CNXDNGateway::writeJSONRelinking(unsigned short tg)
 	json["action"]    = "relinking";
 	json["talkgroup"] = int(tg);
 
-	WriteJSON("link", json, true);
+	WriteJSON("link", json, true, std::to_string(tg));
 }
 
 void CNXDNGateway::writeJSONFailed(const std::string& reason, unsigned short tg)
@@ -785,7 +791,7 @@ void CNXDNGateway::writeJSONFailed(const std::string& reason, unsigned short tg)
 	json["reason"]    = reason;
 	json["talkgroup"] = int(tg);
 
-	WriteJSON("link", json, true);
+	WriteJSON("link", json, true, std::to_string(tg));
 }
 
 void CNXDNGateway::onCommand(const unsigned char* command, unsigned int length)

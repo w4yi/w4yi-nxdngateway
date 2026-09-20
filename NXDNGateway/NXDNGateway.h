@@ -69,8 +69,8 @@ private:
 	bool isVoiceBusy() const;
 
 	void writeJSONStatus(const std::string& status);
-	void writeJSONLinking(const std::string& reason, unsigned short tg);
-	void writeJSONUnlinked(const std::string& reason);
+	void writeJSONLinking(const std::string& reason, unsigned short tg, const std::string& callsign = std::string());
+	void writeJSONUnlinked(const std::string& reason, unsigned short tg, const std::string& callsign = std::string());
 	void writeJSONRelinking(unsigned short tg);
 	void writeJSONFailed(const std::string& reason, unsigned short tg);
 

@@ -35,6 +35,6 @@ extern void Log(unsigned int level, const char* fmt, ...);
 extern void LogInitialise(unsigned int displayLevel, unsigned int mqttLevel);
 extern void LogFinalise();
 
-extern void WriteJSON(const std::string& topLevel, nlohmann::json& json, bool retain);
+extern void WriteJSON(const std::string& topLevel, nlohmann::json& json, bool retain, const std::string& topicSuffix = std::string());
 
 #endif

@@ -94,14 +94,15 @@ void Log(unsigned int level, const char* fmt, ...)
 		exit(1);
 }
 
-void WriteJSON(const std::string& topLevel, nlohmann::json& json, bool retain)
+void WriteJSON(const std::string& topLevel, nlohmann::json& json, bool retain, const std::string& topicSuffix)
 {
 	if (m_mqtt != nullptr) {
 		nlohmann::json top;
 
 		top[topLevel] = json;
 
-		m_mqtt->publish("json", top.dump(), retain);
+		std::string topic = topicSuffix.empty() ? "json" : ("NXDNGateway/json/" + topicSuffix);
+		m_mqtt->publish(topic.c_str(), top.dump(), retain);
 	}
 }
 
