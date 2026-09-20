@@ -1,3 +1,16 @@
+# w4yi-nxdngateway
+
+This is a maintained fork of [g4klx/NXDNClients](https://github.com/g4klx/NXDNClients) (NXDNGateway component), with the following fixes and enhancements applied on top of upstream:
+
+1. **Prefer IPv4 over IPv6** when a reflector's hosts entry lists both, avoiding failures when the IPv6 path is unreachable or misconfigured.
+2. **Fixed a poll-ack race condition** where a static talkgroup's poll-ack reply could steal the "current talkgroup" slot from a different talkgroup's real, incoming voice traffic.
+3. **Added callsign field and per-talkgroup MQTT topics** to the JSON event stream, so local RF link/unlink events include the originating station's callsign, and each talkgroup publishes to its own retained topic instead of sharing one (preventing one TG's event from overwriting another's last-known state).
+4. **Fixed static talkgroups incorrectly reporting "Unlinked"** on the MQTT/dashboard side whenever a dynamic talkgroup or the hang timer took the current-TG slot, even though the static TG's underlying connection never actually dropped.
+
+See the commit history for full details on each change. This fork is not affiliated with or endorsed by the upstream maintainer; all original copyright and licensing terms below remain unchanged.
+
+---
+
 These programs are clients for the NXDN networking built into the MMDVM Host.
 
 The Parrot is very simple minded and can only handle one client at a time and
