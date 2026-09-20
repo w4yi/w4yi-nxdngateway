@@ -403,7 +403,9 @@ int CNXDNGateway::run()
 					if (m_currentTG.isUsed()) {
 						std::string callsign = lookup->find(srcId);
 
-						writeJSONUnlinked("user", m_currentTG.m_id, callsign);
+						if (!m_currentIsStatic) {
+							writeJSONUnlinked("user", m_currentTG.m_id, callsign);
+						}
 						LogMessage("Unlinking from reflector %u by %s", m_currentTG.m_id, callsign.c_str());
 
 						if (!m_currentIsStatic) {
@@ -524,7 +526,9 @@ int CNXDNGateway::run()
 		if (m_hangTimer.isRunning() && m_hangTimer.hasExpired()) {
 			if (m_currentTG.isUsed()) {
 				LogMessage("Unlinking from %u due to inactivity", m_currentTG.m_id);
-				writeJSONUnlinked("timer", m_currentTG.m_id);
+				if (!m_currentIsStatic) {
+					writeJSONUnlinked("timer", m_currentTG.m_id);
+				}
 
 				if (!m_currentIsStatic) {
 					m_remoteNetwork->writeUnlink(m_currentTG);
@@ -640,7 +644,9 @@ void CNXDNGateway::writeCommand(const std::string& command)
 		if (tg != m_currentTG.m_id) {
 			if (m_currentTG.isUsed()) {
 				LogMessage("Unlinked from reflector %u by remote command", m_currentTG.m_id);
-				writeJSONUnlinked("remote", m_currentTG.m_id);
+				if (!m_currentIsStatic) {
+					writeJSONUnlinked("remote", m_currentTG.m_id);
+				}
 
 				if (!m_currentIsStatic) {
 					m_remoteNetwork->writeUnlink(m_currentTG);
