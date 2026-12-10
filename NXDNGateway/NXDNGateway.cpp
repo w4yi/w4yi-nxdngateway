@@ -20,6 +20,7 @@
 #include "MQTTConnection.h"
 #include "IcomNetwork.h"
 #include "NXDNGateway.h"
+#include <ctime>
 #include "NXDNNetwork.h"
 #include "RptNetwork.h"
 #include "NXDNLookup.h"
@@ -306,6 +307,7 @@ int CNXDNGateway::run()
 	bool grp = false;
 
 	std::vector<unsigned short> staticIds = m_conf.getNetworkStatic();
+	std::vector<unsigned short> linkedIds;
 
 	for (std::vector<unsigned short>::const_iterator it = staticIds.cbegin(); it != staticIds.cend(); ++it) {
 		CNXDNReflector* reflector = m_reflectors->find(*it);
@@ -318,11 +320,14 @@ int CNXDNGateway::run()
 
 			LogMessage("Statically linked to reflector %u", *it);
 			writeJSONLinking("startup", *it);
+			linkedIds.push_back(*it);
 		} else {
 			LogWarning("Unable to find static reflector %u", *it);
 			writeJSONFailed("startup", *it);
 		}
 	}
+
+	writeJSONStatic(linkedIds);
 
 	while (!m_killed) {
 		unsigned char buffer[200U];
@@ -341,6 +346,8 @@ int CNXDNGateway::run()
 					dstTG |= (buffer[8U] << 0) & 0x00FFU;
 
 					bool grp = (buffer[9U] & 0x01U) == 0x01U;
+					unsigned short netSrc = ((buffer[5U] << 8) & 0xFF00U) | (buffer[6U] & 0x00FFU);
+					reportVoice("network", netSrc, dstTG, grp, false, lookup->find(netSrc));
 
 					if (grp && m_currentTG.m_id == dstTG) {
 						if (!isVoiceBusy())
@@ -368,6 +375,8 @@ int CNXDNGateway::run()
 						dstTG |= (buffer[8U] << 0) & 0x00FFU;
 
 						bool grp = (buffer[9U] & 0x01U) == 0x01U;
+						unsigned short netSrc = ((buffer[5U] << 8) & 0xFF00U) | (buffer[6U] & 0x00FFU);
+						reportVoice("network", netSrc, dstTG, grp, false, lookup->find(netSrc));
 
 						if (grp && m_currentTG.m_id == dstTG) {
 							if (!isVoiceBusy())
@@ -462,8 +471,10 @@ int CNXDNGateway::run()
 					if (m_voice != nullptr) {
 						if (m_currentTG.isEmpty())
 							m_voice->unlinked();
-						else
+						else if (!m_currentIsStatic)
 							m_voice->linkedTo(m_currentTG.m_id);
+						else
+							m_voice->clear();      // static TG: no announcement, drop any stale prompt
 					}
 				}
 
@@ -496,6 +507,11 @@ int CNXDNGateway::run()
 					}
 				}
 			}
+
+			if ((buffer[0U] == 0x81U || buffer[0U] == 0x83U) && buffer[5U] == 0x08U)
+				reportVoice("rf", srcId, dstTG, grp, true, lookup->find(srcId));
+			else if ((buffer[0U] & 0xF0U) == 0x90U || ((buffer[0U] == 0x81U || buffer[0U] == 0x83U) && buffer[5U] == 0x01U))
+				reportVoice("rf", srcId, dstTG, grp, false, lookup->find(srcId));
 
 			// If we're linked and we have a network, send it on
 			if (m_currentTG.isUsed()) {
@@ -701,8 +717,10 @@ void CNXDNGateway::writeCommand(const std::string& command)
 			if (m_voice != nullptr) {
 				if (m_currentTG.isEmpty())
 					m_voice->unlinked();
-				else
+				else if (!m_currentIsStatic)
 					m_voice->linkedTo(m_currentTG.m_id);
+				else
+					m_voice->clear();      // static TG: no announcement, drop any stale prompt
 			}
 		}
 	} else if (command.substr(0, 6) == "status") {
@@ -775,6 +793,63 @@ void CNXDNGateway::writeJSONUnlinked(const std::string& reason, unsigned short t
 	json["talkgroup"] = int(tg);
 
 	WriteJSON("link", json, true, std::to_string(tg));
+}
+
+void CNXDNGateway::writeJSONStatic(const std::vector<unsigned short>& tgs)
+{
+	if (m_mqtt == nullptr)
+		return;
+
+	nlohmann::json json;
+
+	json["timestamp"]  = CUtils::createTimestamp();
+	json["talkgroups"] = nlohmann::json::array();
+	for (std::vector<unsigned short>::const_iterator it = tgs.cbegin(); it != tgs.cend(); ++it)
+		json["talkgroups"].push_back(int(*it));
+
+	nlohmann::json top;
+	top["static"] = json;
+
+	// The topic has a slash in it, so the connection does not add its own prefix.
+	m_mqtt->publish((m_conf.getMQTTName() + "/json/static").c_str(), top.dump(), true);
+}
+
+void CNXDNGateway::reportVoice(const char* source, unsigned short srcId, unsigned short dstTG, bool grp, bool end, const std::string& callsign)
+{
+	if (m_mqtt == nullptr || srcId == 0U || dstTG == 0U)
+		return;
+
+	unsigned int n = (::strcmp(source, "rf") == 0) ? 0U : 1U;
+	time_t now = ::time(nullptr);
+
+	if (end) {
+		m_voiceSrc[n]  = 0U;
+		m_voiceDst[n]  = 0U;
+		m_voiceTime[n] = 0;
+	} else {
+		// At most one message per second for the same talker and talkgroup
+		if (srcId == m_voiceSrc[n] && dstTG == m_voiceDst[n] && now == m_voiceTime[n])
+			return;
+		m_voiceSrc[n]  = srcId;
+		m_voiceDst[n]  = dstTG;
+		m_voiceTime[n] = now;
+	}
+
+	nlohmann::json json;
+
+	json["timestamp"] = CUtils::createTimestamp();
+	json["source"]    = source;
+	json["talkgroup"] = int(dstTG);
+	json["src_id"]    = int(srcId);
+	if (!callsign.empty())
+		json["callsign"] = callsign;
+	json["group"]     = grp;
+	json["end"]       = end;
+
+	nlohmann::json top;
+	top["voice"] = json;
+
+	m_mqtt->publish((m_conf.getMQTTName() + "/json/voice").c_str(), top.dump(), false);
 }
 
 void CNXDNGateway::writeJSONRelinking(unsigned short tg)

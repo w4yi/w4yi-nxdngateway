@@ -71,6 +71,11 @@ private:
 	void writeJSONStatus(const std::string& status);
 	void writeJSONLinking(const std::string& reason, unsigned short tg, const std::string& callsign = std::string());
 	void writeJSONUnlinked(const std::string& reason, unsigned short tg, const std::string& callsign = std::string());
+	void writeJSONStatic(const std::vector<unsigned short>& tgs);
+	void reportVoice(const char* source, unsigned short srcId, unsigned short dstTG, bool grp, bool end, const std::string& callsign);
+	unsigned int m_voiceSrc[2] = {0U, 0U};
+	unsigned int m_voiceDst[2] = {0U, 0U};
+	time_t       m_voiceTime[2] = {0, 0};
 	void writeJSONRelinking(unsigned short tg);
 	void writeJSONFailed(const std::string& reason, unsigned short tg);
 

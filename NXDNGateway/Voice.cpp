@@ -285,6 +285,16 @@ unsigned int CVoice::read(unsigned char* data)
 	return 0U;
 }
 
+void CVoice::clear()
+{
+	if (m_status == VOICE_STATUS::SENDING)
+		return;		// never cut off a prompt that is already playing
+
+	m_status      = VOICE_STATUS::NONE;
+	m_voiceLength = 0U;
+	m_timer.stop();
+}
+
 void CVoice::eof()
 {
 	if (m_voiceLength == 0U)
