@@ -6,6 +6,9 @@ This is a maintained fork of [g4klx/NXDNClients](https://github.com/g4klx/NXDNCl
 2. **Fixed a poll-ack race condition** where a static talkgroup's poll-ack reply could steal the "current talkgroup" slot from a different talkgroup's real, incoming voice traffic.
 3. **Added callsign field and per-talkgroup MQTT topics** to the JSON event stream, so local RF link/unlink events include the originating station's callsign, and each talkgroup publishes to its own retained topic instead of sharing one (preventing one TG's event from overwriting another's last-known state).
 4. **Fixed static talkgroups incorrectly reporting "Unlinked"** on the MQTT/dashboard side whenever a dynamic talkgroup or the hang timer took the current-TG slot, even though the static TG's underlying connection never actually dropped.
+5. **Publishes the static talkgroup list and per-transmission voice events over MQTT** (`json/static` and `json/voice`), so dashboards can show which talkgroups are static and build a per-talkgroup Last Heard list from live RF and network traffic.
+6. **Loads the private hosts file before the public JSON list**, so local entries (for example a talkgroup pointed at a DDNS name) take precedence when the public list is stale.
+7. **No "linked to" voice announcement on static talkgroups.** Static talkgroups are always linked, so the announcement now plays only for dynamic talkgroups. The "not linked" announcement is unchanged.
 
 See the commit history for full details on each change. This fork is not affiliated with or endorsed by the upstream maintainer; all original copyright and licensing terms below remain unchanged.
 
