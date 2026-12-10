@@ -46,6 +46,7 @@ public:
 
 	void linkedTo(unsigned int tg);
 	void unlinked();
+	void clear();
 
 	unsigned int read(unsigned char* data);
 

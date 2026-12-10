@@ -471,8 +471,10 @@ int CNXDNGateway::run()
 					if (m_voice != nullptr) {
 						if (m_currentTG.isEmpty())
 							m_voice->unlinked();
-						else
+						else if (!m_currentIsStatic)
 							m_voice->linkedTo(m_currentTG.m_id);
+						else
+							m_voice->clear();      // static TG: no announcement, drop any stale prompt
 					}
 				}
 
@@ -715,8 +717,10 @@ void CNXDNGateway::writeCommand(const std::string& command)
 			if (m_voice != nullptr) {
 				if (m_currentTG.isEmpty())
 					m_voice->unlinked();
-				else
+				else if (!m_currentIsStatic)
 					m_voice->linkedTo(m_currentTG.m_id);
+				else
+					m_voice->clear();      // static TG: no announcement, drop any stale prompt
 			}
 		}
 	} else if (command.substr(0, 6) == "status") {
