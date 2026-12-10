@@ -65,11 +65,11 @@ bool CReflectors::load()
 	// Clear out the old reflector list
 	remove();
 
+	parseHosts(m_hostsFile2);
 	bool ret = parseJSON(m_hostsFile1);
 	if (!ret)
 		return false;
 
-	parseHosts(m_hostsFile2);
 
 	size_t size = m_reflectors.size();
 	LogInfo("Loaded %u NXDN reflectors", size);
